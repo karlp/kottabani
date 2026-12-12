@@ -10,7 +10,7 @@ import neopixel
 import time
 
 PIN_PIX = 25
-NUM_LEDS = 7
+NUM_LEDS = 10
 
 np = neopixel.NeoPixel(machine.Pin(PIN_PIX), NUM_LEDS, bpp=3, timing=1)
 
