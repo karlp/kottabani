@@ -6,7 +6,7 @@ btcino holes are ~perfect
 
 holes for leds are too loose.  would be fine with glue, but would like to make them snugger...
 
-holes for servo untested, left it at home ;(
+~~holes for servo untested, left it at home ;(~~ servo fits perfectly.  Only change would be to potentially use pillars where the holes are, so they don't come through the top, and can be drilled into frrom the back.  goes with the other thoughts of flipping this to make it have a nicer top surface, but it's fine as is for our purpose.
 
 holes for screws are too far in, would overlap with russ switch, and require too thick wood for assembling the rest of it.
 
@@ -31,3 +31,7 @@ Related, try and use some text/markers to help label the prints automatically, o
 
 # TODO
 Can we just print side panels as is, and just glue them?  Making some jigsaw edges would be kinda cool?
+
+# Must do: (I mean, not really, we can make this work as is even)
+* bigger pin hole for the russian switch
+* more radius for the btcino cuts.
