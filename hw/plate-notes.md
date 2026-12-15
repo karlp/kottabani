@@ -9,3 +9,25 @@ holes for leds are too loose.  would be fine with glue, but would like to make t
 holes for servo untested, left it at home ;(
 
 holes for screws are too far in, would overlap with russ switch, and require too thick wood for assembling the rest of it.
+
+# Notes on taper fit test
+(at least with my f8 leds that I care about today....)
+
+at 3mm thickness, the 7.9mm hole, taper 5° is lovely, snug and nice.  the 10° taper is fine too, a little looser.
+
+7.7 and 7.8 are not big enough, no matter the taper.
+
+# Notes on `r4_v2` print
+
+1.5mm radius on the btcino could be more like 2.5 even, maybe more.
+
+locating pin for the russian knob needs to be a bit bigger still, but main hole is now correct.
+It _could_ even be made blind, it doesn't need the full 3mm height.
+
+Would have to go on it's own sketch, flipped.
+
+Related, either model this face down, or remember to flip it when printing to make the surface nicer.
+Related, try and use some text/markers to help label the prints automatically, on the _inside_
+
+# TODO
+Can we just print side panels as is, and just glue them?  Making some jigsaw edges would be kinda cool?
