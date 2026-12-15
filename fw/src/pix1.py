@@ -23,6 +23,17 @@ time.sleep_ms(500)
 
 g_brightness = 1
 
+class FilterIIR:
+    def __init__(self, alpha=0.95, start=0):
+        self.a = alpha
+        self.v = start
+
+    def feed(self, v):
+        y1 = self.v
+        y = self.a * v + (1-self.a) * y1
+        self.v = y
+        return y
+
 # Gemini spew, but works ok for some hacks
 def wheel(pos):
     """Generate rainbow colors across 0-255 positions."""
@@ -72,8 +83,54 @@ async def comet(color=(255, 50, 0), delay_ms=40):
         await asyncio.sleep_ms(delay_ms)
 
 
+async def task_adc_main():
+    """
+    Read these dual pots, and consider doing something interesting with them.
+    Ok, so, native, knob gives us ~49k ohm left, ~450ohm right, log fucking taper.
+    ring gives us: 93k left, ~190right, log fucking taper
+
+    Knob with 1k below, 100k above, 6db atten seems to give us about as good as we're getting
+    ring with 200k above 6db atten is ~ish yuck as well. so be it.
+    """
+    a_ring = machine.ADC(39, atten=machine.ADC.ATTN_6DB)  # NOTE - bad choices if you want wifi, but probably ok on this project
+    a_knob = machine.ADC(36, atten=machine.ADC.ATTN_6DB)
+    iirk = FilterIIR(alpha=0.9)
+    iirr = FilterIIR()
+    i2k = FilterIIR(alpha=0.9)
+    print(f"knob: {a_knob} and ring: {a_ring}")
+    i = 0
+    while True:
+        vk = iirk.feed(a_knob.read_u16())
+        vr = iirr.feed(a_ring.read_u16())
+        v2k = i2k.feed(vk)
+        i += 1
+        if i == 10:
+            print(f"knob: {vk} v2k: {v2k} / ring: {vr}")
+            i = 0
+        await asyncio.sleep_ms(10)
+
+async def task_servo():
+    servo = machine.PWM(machine.Pin(13), 333, duty=512)
+    MIN = 100
+    MAX = 900
+    step = 35
+    pos = MIN
+    while True:
+        await asyncio.sleep_ms(250)
+        pos += step
+        if pos >= MAX:
+            step *= -1
+            pos = MAX
+        if pos <= MIN:
+            step *= -1
+            pos = MIN
+        pos += step
+        servo.duty(pos)
+
 async def main():
     effects = [rainbow_cycle, breathe, comet]
+    tadc = asyncio.create_task(task_adc_main())
+    #tserv = asyncio.create_task(task_servo())
     while True:
         for t in effects:
             tt = asyncio.create_task(t())
