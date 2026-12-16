@@ -6,6 +6,7 @@ Playing with these pl9823 f8 pixels to make sure they work
 import asyncio
 import machine
 import neopixel
+import ucollections
 
 import time
 
@@ -96,18 +97,35 @@ async def task_adc_main():
     a_knob = machine.ADC(36, atten=machine.ADC.ATTN_6DB)
     iirk = FilterIIR(alpha=0.9)
     iirr = FilterIIR()
-    i2k = FilterIIR(alpha=0.9)
-    print(f"knob: {a_knob} and ring: {a_ring}")
+    print(f"knob: {a_knob}; ring: {a_ring}")
     i = 0
+
+    k_samps = ucollections.deque([], 20, 1)
+    r_samps = ucollections.deque([], 20, 1)
+
     while True:
-        vk = iirk.feed(a_knob.read_u16())
-        vr = iirr.feed(a_ring.read_u16())
-        v2k = i2k.feed(vk)
+        vkraw = a_knob.read_u16()
+        vrraw = a_ring.read_u16()
+        vk = iirk.feed(vkraw)
+        vr = iirr.feed(vrraw)
+        if len(k_samps) == 20:
+            k_samps.popleft()
+            r_samps.popleft()
+        k_samps.append(vk)
+        r_samps.append(vr)
         i += 1
         if i == 10:
-            print(f"knob: {vk} v2k: {v2k} / ring: {vr}")
+            # for csv dumping
+            #print(f"{vk};{vr}")
+            # for humans
+            vk_maxd = max(k_samps) - min(k_samps)
+            vr_maxd = max(r_samps) - min(r_samps)
+            print(f"knob: {vk}, ring: {vr}.  MaxD last 2sec: k: {vk_maxd}, r: {vr_maxd}")
+            # this is "ok" now.  just post it to the "app" as the new positions? App can decide what to do with it...
             i = 0
+        #print(f"{vkraw};{vrraw}")
         await asyncio.sleep_ms(10)
+
 
 async def task_servo():
     servo = machine.PWM(machine.Pin(13), 333, duty=512)
