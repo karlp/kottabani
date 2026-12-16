@@ -30,7 +30,7 @@ class FilterIIR:
 
     def feed(self, v):
         y1 = self.v
-        y = self.a * v + (1-self.a) * y1
+        y = self.a * y1 + (1-self.a) * v
         self.v = y
         return y
 
