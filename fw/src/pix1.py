@@ -12,6 +12,7 @@ import time
 
 PIN_PIX = 25
 NUM_LEDS = 10
+B1 = 35
 
 np = neopixel.NeoPixel(machine.Pin(PIN_PIX), NUM_LEDS, bpp=3, timing=1)
 
@@ -145,10 +146,27 @@ async def task_servo():
         pos += step
         servo.duty(pos)
 
+async def task_buttons():
+    b1 = machine.Pin(B1, machine.Pin.IN)
+    # TODO - add the other buttons...
+    btns = [b1]
+
+    # If any button changes, flag to "do magic"
+    bstates = [b.value() for b in btns]
+    while True:
+        t = [b.value() for b in btns]
+        if t != bstates:
+            print(f"one of thebuttons was pressed: {t}")
+            bstates = t
+        await asyncio.sleep_ms(10)
+
+
 async def main():
     effects = [rainbow_cycle, breathe, comet]
     tadc = asyncio.create_task(task_adc_main())
     #tserv = asyncio.create_task(task_servo())
+    # TODO - this needs to know about the event to pass to trigger next actions?
+    t_buttons = asyncio.create_task(task_buttons())
     while True:
         for t in effects:
             tt = asyncio.create_task(t())
