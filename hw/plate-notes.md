@@ -35,3 +35,8 @@ Can we just print side panels as is, and just glue them?  Making some jigsaw edg
 # Must do: (I mean, not really, we can make this work as is even)
 * bigger pin hole for the russian switch
 * more radius for the btcino cuts.
+
+
+# Side plate
+* big old pot needs a 9mm shaft hole.  ~30mm clearance sideways, and extends ~50mm deep, need to align it carefully!
+* encoder needs a 9mm shaft too. same 30mm lateral, but only like 15mm deep
