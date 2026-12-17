@@ -21,10 +21,8 @@ at 3mm thickness, the 7.9mm hole, taper 5° is lovely, snug and nice.  the 10° 
 
 1.5mm radius on the btcino could be more like 2.5 even, maybe more.
 
-locating pin for the russian knob needs to be a bit bigger still, but main hole is now correct.
-It _could_ even be made blind, it doesn't need the full 3mm height.
-
-Would have to go on it's own sketch, flipped.
+~~locating pin for the russian knob needs to be a bit bigger still, but main hole is now correct.~~
+It _could_ even be made blind, it doesn't need the full 3mm height. (Would need to separate into a different sketch, to make sure it gets built flipside
 
 Related, either model this face down, or remember to flip it when printing to make the surface nicer.
 Related, try and use some text/markers to help label the prints automatically, on the _inside_
@@ -33,7 +31,7 @@ Related, try and use some text/markers to help label the prints automatically, o
 Can we just print side panels as is, and just glue them?  Making some jigsaw edges would be kinda cool?
 
 # Must do: (I mean, not really, we can make this work as is even)
-* bigger pin hole for the russian switch
+~~* bigger pin hole for the russian switch~~
 * more radius for the btcino cuts.
 
 
