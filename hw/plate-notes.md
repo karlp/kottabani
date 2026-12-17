@@ -32,7 +32,7 @@ Can we just print side panels as is, and just glue them?  Making some jigsaw edg
 
 # Must do: (I mean, not really, we can make this work as is even)
 ~~* bigger pin hole for the russian switch~~
-* more radius for the btcino cuts.
+~~* more radius for the btcino cuts.~~
 
 
 # Side plate
