@@ -38,3 +38,9 @@ Can we just print side panels as is, and just glue them?  Making some jigsaw edg
 # Side plate
 * big old pot needs a 9mm shaft hole.  ~30mm clearance sideways, and extends ~50mm deep, need to align it carefully!
 * encoder needs a 9mm shaft too. same 30mm lateral, but only like 15mm deep
+
+# Notes after the rabbet_r4 set:
+
+The square, as is rabbets are "fine"  Itðs a little awkward to hold them all in place to glue them though, it might be possible to do different orders that interlock better, or self support differently?
+Rounding the entire thing might be "nice" but makes it harder to print it as plates, would be more approprioate if we were trying to make one single box print?
+The text is... ok? not sure how to highlight it better?
