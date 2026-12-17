@@ -11,7 +11,7 @@ import ucollections
 import time
 
 PIN_PIX = 25
-NUM_LEDS = 10
+NUM_LEDS = 9
 B1 = 35
 
 np = neopixel.NeoPixel(machine.Pin(PIN_PIX), NUM_LEDS, bpp=3, timing=1)
@@ -94,22 +94,22 @@ async def task_adc_main():
     Knob with 1k below, 100k above, 6db atten seems to give us about as good as we're getting
     ring with 200k above 6db atten is ~ish yuck as well. so be it.
     """
-    a_ring = machine.ADC(39, atten=machine.ADC.ATTN_6DB)  # NOTE - bad choices if you want wifi, but probably ok on this project
-    a_knob = machine.ADC(36, atten=machine.ADC.ATTN_6DB)
+    a_ring = machine.ADC(36, atten=machine.ADC.ATTN_6DB)  # NOTE - bad choices if you want wifi, but probably ok on this project
+    a_knob = machine.ADC(39, atten=machine.ADC.ATTN_6DB)
     iirk = FilterIIR(alpha=0.9)
     iirr = FilterIIR()
     print(f"knob: {a_knob}; ring: {a_ring}")
     i = 0
 
-    k_samps = ucollections.deque([], 20, 1)
-    r_samps = ucollections.deque([], 20, 1)
+    k_samps = ucollections.deque([], 10, 1)
+    r_samps = ucollections.deque([], 10, 1)
 
     while True:
         vkraw = a_knob.read_u16()
         vrraw = a_ring.read_u16()
-        vk = iirk.feed(vkraw)
-        vr = iirr.feed(vrraw)
-        if len(k_samps) == 20:
+        vk = int(iirk.feed(vkraw))
+        vr = int(iirr.feed(vrraw))
+        if len(k_samps) == 10:
             k_samps.popleft()
             r_samps.popleft()
         k_samps.append(vk)
@@ -119,9 +119,9 @@ async def task_adc_main():
             # for csv dumping
             #print(f"{vk};{vr}")
             # for humans
-            vk_maxd = max(k_samps) - min(k_samps)
-            vr_maxd = max(r_samps) - min(r_samps)
-            print(f"knob: {vk}, ring: {vr}.  MaxD last 2sec: k: {vk_maxd}, r: {vr_maxd}")
+            vk_maxd = int(max(k_samps) - min(k_samps))
+            vr_maxd = int(max(r_samps) - min(r_samps))
+            print(f"knob: {vk:08}, ring: {vr:08}.  MaxD last 2sec: k: {vk_maxd:08}, r: {vr_maxd:08}")
             # this is "ok" now.  just post it to the "app" as the new positions? App can decide what to do with it...
             i = 0
         #print(f"{vkraw};{vrraw}")
