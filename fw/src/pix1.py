@@ -10,14 +10,15 @@ import ucollections
 
 import time
 
-PIN_PIX = 25
+PIN_PIX = 26
 NUM_LEDS = 9
-B1 = 35
+#B1 = 35
+B1 = 4
 
 np = neopixel.NeoPixel(machine.Pin(PIN_PIX), NUM_LEDS, bpp=3, timing=1)
 
 # works, ok, does seem to lose some, if I spin it around and around and go back to the beginning agian, but... probably fine for our use
-enc = machine.Encoder(0, machine.Pin(13, machine.Pin.IN), machine.Pin(15, machine.Pin.IN), phases=4)
+enc = machine.Encoder(0, machine.Pin(17, machine.Pin.IN), machine.Pin(18, machine.Pin.IN), phases=4)
 
 np.fill((40, 30, 40))
 np.write()
@@ -94,8 +95,8 @@ async def task_adc_main():
     Knob with 1k below, 100k above, 6db atten seems to give us about as good as we're getting
     ring with 200k above 6db atten is ~ish yuck as well. so be it.
     """
-    a_ring = machine.ADC(36, atten=machine.ADC.ATTN_6DB)  # NOTE - bad choices if you want wifi, but probably ok on this project
-    a_knob = machine.ADC(39, atten=machine.ADC.ATTN_6DB)
+    a_ring = machine.ADC(33, atten=machine.ADC.ATTN_2_5DB)  # NOTE - bad choices if you want wifi, but probably ok on this project
+    a_knob = machine.ADC(35, atten=machine.ADC.ATTN_2_5DB)
     iirk = FilterIIR(alpha=0.9)
     iirr = FilterIIR()
     print(f"knob: {a_knob}; ring: {a_ring}")

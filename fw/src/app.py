@@ -10,7 +10,7 @@ import random
 import machine
 import neopixel
 import ucollections
-
+import time
 
 #class OttaBaniBoard:
 #    pass
@@ -29,9 +29,17 @@ class OttaBaniBoard:
 
 class BoardESP32_MOS_X4(OttaBaniBoard):
     """The board getting used as the 'final' 'product'"""
-    PIN_PIX = 999
+    PIN_PIX = 26 #(this is relay 3 wasn't a great choice, could move to g13 pretty easily if this becomes an issue)
+    # relays are 16, 17, 26,27
     NUM_LEDS = 8
-    BTNS = [999]
+    ADC_KNOB = 35
+    ADC_RING = 33
+    PIN_SERVO = 14
+    PIN_SERVO_POWER = 27
+    ENC_A = 4
+    ENC_B = 17
+    ENC_BTN = 18
+    BTNS = [23,21,19, ENC_BTN]
 
 
 class FilterIIR:
@@ -139,21 +147,39 @@ class PixelLedOps:
 
 class ServoBoss:
     """Taken mostly frrom the helloween skele arms."""
-    def __init__(self, pin_number):
+    def __init__(self, pin_number, power_pin_number=None):
         self.servo = machine.PWM(machine.Pin(pin_number), 333, duty=512)
+        self.power = None
+        self.t_power_off = None
+        if power_pin_number:
+            self.power = machine.Pin(power_pin_number, machine.Pin.OUT)
         self.MIN = 100
         self.MAX = 900
         self._cache = 0.5
         self._update()
-    
+
+    async def power_off_now(self):
+        """not sure I need this, but... might... to make async wait properly"""
+        if self.power:
+            self.power.off()
+
+    async def power_off_later(self, t_ms=50):
+        await asyncio.sleep_ms(t_ms)
+        return await self.power_off_now()
 
     def _update(self):
         """Convert logically calculated positions into actual PWM values"""
         # Just make sure we're in limits.
+        if self.t_power_off:
+            self.t_power_off.cancel()
+            self.t_power_off = None
+        if self.power:
+            self.power.on()
         work = max(min(self._cache, 1), 0)
         work_pwm = (self.MAX - self.MIN) * work + self.MIN
         print(f"set pwm to {work_pwm}")
         self.servo.duty(int(work_pwm))
+        self.t_power_off = asyncio.create_task(self.power_off_later())
 
     def move_to(self, a):
         """Logical move, params in range 0..1"""
@@ -199,7 +225,8 @@ class ServoBoss:
         tstep_ms = 20
         seconds_allowed = abs(delta_needed) * (speed / 100)
         print(f"delta: {delta_needed}, seconds_allowed: {seconds_allowed}")
-        steps = int(seconds_allowed * 1000 / tstep_ms)
+        steps = int(seconds_allowed * 1000 / tstep_ms) + 1 # ? jus plus 1? why not...  wel, that will actually overshoot....
+        # FIXME - this can become zero, think about what that should do instead?
         step_d = delta_needed / steps
         for x in range(steps):
             self.move_to(self._cache + step_d)
@@ -248,12 +275,16 @@ class OttaBaniApp:
         self._np = neopixel.NeoPixel(machine.Pin(self.b.PIN_PIX), self.b.NUM_LEDS, bpp=3, timing=1)
         self.pixops = PixelLedOps(self._np)
         self.pixops.blank()
-        self.servob = ServoBoss(self.b.PIN_SERVO)
+        self.servob = ServoBoss(self.b.PIN_SERVO, self.b.PIN_SERVO_POWER)
+        #self.servob = ServoBoss(self.b.PIN_SERVO)
+        #dumb_servo_power = machine.Pin(self.b.PIN_SERVO_POWER, machine.Pin.OUT)
+        #dumb_servo_power.on()
         self.enc = machine.Encoder(0, machine.Pin(self.b.ENC_A, machine.Pin.IN), machine.Pin(self.b.ENC_B, machine.Pin.IN), phases=4)
-        self.a_ring = machine.ADC(self.b.ADC_RING, atten=machine.ADC.ATTN_6DB)
-        self.a_knob = machine.ADC(self.b.ADC_KNOB, atten=machine.ADC.ATTN_6DB)
+        self.a_ring = machine.ADC(self.b.ADC_RING, atten=machine.ADC.ATTN_2_5DB)
+        self.a_knob = machine.ADC(self.b.ADC_KNOB, atten=machine.ADC.ATTN_2_5DB)
 
         self.ev_btns = asyncio.Event()
+        self.ev_enc = asyncio.Event()
         self.ev_idle = asyncio.Event()
 
         #self.g_brightness = 1
@@ -262,7 +293,8 @@ class OttaBaniApp:
         results = await asyncio.gather(
             self.task_adc_main(),
             self.task_buttons(),
-            #self.task_demo_leds(),
+            self.task_demo_leds(),
+            self.task_encoder(),
             #tservo = asyncio.create_task(self.servob.task_servo_back_forth_forever())
             self.task_action_handler(),
             self.task_idle(),
@@ -282,7 +314,7 @@ class OttaBaniApp:
 
     async def task_action_handler(self):
         while True:
-            ev = await wait_any([self.ev_btns])
+            ev = await wait_any([self.ev_btns, self.ev_enc])
             print("Got an event from ", ev)
 
             # At the momemt, we don't really have any _extra_ behaviours, just push a button, get a random action...
@@ -337,9 +369,21 @@ class OttaBaniApp:
             await asyncio.sleep_ms(10)
 
 
+    async def task_encoder(self):
+        now = self.enc.value()
+        ts_last = time.ticks_ms()
+        while True:
+            await asyncio.sleep_ms(30)
+            ok_now = self.enc.value()
+            if ok_now != now:
+                self.ev_enc.set()
+            now = ok_now
+            if time.ticks_ms() - ts_last > 100:
+                print(f"Encoder value: {now:04}")
+
 
     async def task_buttons(self):
-        btns = [machine.Pin(bpin, machine.Pin.IN) for bpin in self.b.BTNS]
+        btns = [machine.Pin(bpin, machine.Pin.IN, machine.Pin.PULL_UP) for bpin in self.b.BTNS]
 
         # If any button changes, flag to "do magic"
         # TODO - debounce this more? we're going to get multiple hits on this aren't we?
@@ -363,7 +407,8 @@ class OttaBaniApp:
                 tt.cancel()
 
 try:
-    app = OttaBaniApp(OttaBaniBoard)
+    #app = OttaBaniApp(OttaBaniBoard)
+    app = OttaBaniApp(BoardESP32_MOS_X4)
     app.start()
 except KeyboardInterrupt:
     if app:
