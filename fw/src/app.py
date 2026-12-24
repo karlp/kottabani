@@ -54,15 +54,66 @@ class FilterIIR:
         return y
 
 
+class NamedEvent(asyncio.Event):
+    def __init__(self, name):
+        super().__init__()
+        self.name = name
+
+    def __repr__(self):
+        return f"<NamedEvent '{self.name}' set={self.is_set()}>"
+
+# gemini dreaming
+def hsv_to_rgb(h, s, v):
+    # h in [0.0, 1.0), s and v in [0.0, 1.0]; returns (r, g, b) in 0..255
+    i = int(h * 6.0) % 6
+    f = (h * 6.0) - i
+    p = v * (1.0 - s)
+    q = v * (1.0 - f * s)
+    t = v * (1.0 - (1.0 - f) * s)
+    if i == 0:
+        r, g, b = v, t, p
+    elif i == 1:
+        r, g, b = q, v, p
+    elif i == 2:
+        r, g, b = p, v, t
+    elif i == 3:
+        r, g, b = p, q, v
+    elif i == 4:
+        r, g, b = t, p, v
+    else:
+        r, g, b = v, p, q
+    return int(r * 255), int(g * 255), int(b * 255)
+
 class PixelLedOps:
     """async helpers for pixel leds"""
     def __init__(self, np):
         self.np = np
+        self.last_h = 0
+        #self.hsv_pix = [(0,0,0)] * self.np.
 
     def blank(self):
+        #self.hsv_pix 
         self.np.fill((0,0,0))
         self.np.write()
 
+
+    def random_new_hsv(self, s_min = 0.7, s_max=1.0, v_min =0.15, v_max=0.5):
+        h = random.random()
+        while abs(h - self.last_h) < 0.2:
+            h = random.random()
+        s = random.uniform(s_min, s_max)
+        v = random.uniform(v_min, v_max)
+        self.last_h = h
+        return h, s, v
+
+    async def brighten(self, v_step=0.1):
+        """
+        for every led, get the hsv, bump v up..
+        (we should probably keep track of all our pixels in hsv internally, and just write the buffers out on updates?)
+        """
+        pass
+
+        
 
     async def do_random_bleep_bloop(self):
         """
@@ -84,7 +135,8 @@ class PixelLedOps:
             for pix in selected:
                 # Pick a random colour (This can get more work I would say...)
                 print("assigning colour to pix: ", pix)
-                self.np[pix] = (random.randint(20,200), random.randint(20,200), random.randint(20,200))
+                h, s, v = self.random_new_hsv()
+                self.np[pix] = ((hsv_to_rgb(h,s,v)))
             self.np.write()
             if random.random() > 0.6:
                 stash = bytearray(self.np.buf)
@@ -94,6 +146,7 @@ class PixelLedOps:
                 self.np.write()
 
             await asyncio.sleep_ms(random.randint(350,700))
+        self.blank()
 
     # Gemini spew, but works ok for some hacks
     @classmethod
@@ -243,6 +296,10 @@ class ServoBoss:
         print(f"attempting a move from {self._cache} to {dest} at speed {s}")
         await self.move_to_fixed_speed(dest, s)
 
+    async def move_random_speed_fixed_twice(self, s=50):
+        await self.move_random_speed_fixed(s)
+        await self.move_random_speed_fixed(s)
+
 
 async def wait_any(events):
     """Gemini dreams"""
@@ -283,9 +340,11 @@ class OttaBaniApp:
         self.a_ring = machine.ADC(self.b.ADC_RING, atten=machine.ADC.ATTN_2_5DB)
         self.a_knob = machine.ADC(self.b.ADC_KNOB, atten=machine.ADC.ATTN_2_5DB)
 
-        self.ev_btns = asyncio.Event()
-        self.ev_enc = asyncio.Event()
-        self.ev_idle = asyncio.Event()
+        self.ev_btns = NamedEvent("buttons")
+        self.ev_enc = NamedEvent("encoder")
+        self.ev_idle = NamedEvent("idle")
+        self.ev_knob_up = NamedEvent("knob_up")
+        self.ev_knob_down = NamedEvent("knob_down")
 
         #self.g_brightness = 1
 
@@ -293,10 +352,11 @@ class OttaBaniApp:
         results = await asyncio.gather(
             self.task_adc_main(),
             self.task_buttons(),
-            self.task_demo_leds(),
+            #self.task_demo_leds(),
             self.task_encoder(),
             #tservo = asyncio.create_task(self.servob.task_servo_back_forth_forever())
             self.task_action_handler(),
+            self.task_knob_handler(),
             self.task_idle(),
         )
 
@@ -305,16 +365,16 @@ class OttaBaniApp:
 
     async def task_idle(self):
         while True:
-            await asyncio.sleep(5)
+            await asyncio.sleep(25)
             # In this block we should fire off our random idle things?
             # Like, check if nothing else is running, and fire an ev of our own?
-            if random.random() > 0.95:
+            if random.random() > 0.97:
                 # TODO - slide this down the longer it's been since we last triggered it....
                 self.ev_idle.set()
 
     async def task_action_handler(self):
         while True:
-            ev = await wait_any([self.ev_btns, self.ev_enc])
+            ev = await wait_any([self.ev_btns, self.ev_enc, self.ev_idle])
             print("Got an event from ", ev)
 
             # At the momemt, we don't really have any _extra_ behaviours, just push a button, get a random action...
@@ -323,13 +383,27 @@ class OttaBaniApp:
             # ~immediately, but we'll still do more actions over time?
             res = await asyncio.gather(
                 self.pixops.do_random_bleep_bloop(),
-                self.servob.move_random_speed_fixed(),
+                self.servob.move_random_speed_fixed_twice(),
             )
             print("action finished with:", res)
             # clear all events?
             self.ev_idle.clear()
             self.ev_btns.clear()
+            self.ev_enc.clear()
 
+    async def task_knob_handler(self):
+        while True:
+            ev = await wait_any([self.ev_knob_up, self.ev_knob_down])
+            print("Got knob event: ", ev)
+            if ev == self.ev_knob_up:
+                print("ev up kob")
+                #FIXME
+                #self.pixops.brighten()
+            else:
+                print("ev dowwwwn knob")
+                #self.pixops.dim()
+            self.ev_knob_up.clear()
+            self.ev_knob_down.clear()
 
     async def task_adc_main(self):
         """
@@ -348,12 +422,18 @@ class OttaBaniApp:
         # This is shit, but let's not read too much into it right now...
         k_samps = ucollections.deque([], 10, 1)
         r_samps = ucollections.deque([], 10, 1)
+        last_k = 0
+        last_r = 0
 
+        seq_k_up = 0
+        seq_k_down = 0
+        seq_threshold = 5
         while True:
             vkraw = self.a_knob.read_u16()
             vrraw = self.a_ring.read_u16()
             vk = iirk.feed(vkraw)
             vr = iirr.feed(vrraw)
+            #print("raw vr: ", vr)
             if len(k_samps) == 10:
                 k_samps.popleft()
                 r_samps.popleft()
@@ -362,10 +442,34 @@ class OttaBaniApp:
             vk_maxd = max(k_samps) - min(k_samps)
             vr_maxd = max(r_samps) - min(r_samps)
             # FIXME: this old pot is _garbage_ and will make like 1000 counts sitting idle sometimes. we can't use it like a normal pot
-            if vk_maxd > 300:
-                print("knob detect, do something", vk_maxd)
-            if vr_maxd > 300:
-                print("ring detect, do something", vr_maxd)
+            #if vk_maxd > 300:
+            #    print("knob detect, do something", vk_maxd)
+            #if vr_maxd > 300:
+            #    print("ring detect, do something", vr_maxd)
+            delta_k = vk - last_k
+            delta_r = vr - last_r
+            if delta_k < -300:
+                print("K turned UP") # wired in for the wrong slope, but whatever, that's just logical
+                seq_k_up += 1
+                seq_k_down = 0
+            if delta_k > 300:
+                print("K turned down")
+                seq_k_down += 1
+                seq_k_up = 0
+            # Ring is not connected properly, just ignore it for now.
+            #if delta_r < -300:
+            #    print("R turned UP")
+            #if delta_r > 300:
+            #    print("R turned down")
+            # grossos, needs a new class to make things pretty.
+            if seq_k_up >= seq_threshold:
+                self.ev_knob_up.set()
+                seq_k_up = 0
+            if seq_k_down >= seq_threshold:
+                self.ev_knob_down.set()
+                seq_k_down = 0
+            last_k = vk
+            last_r = vr
             await asyncio.sleep_ms(10)
 
 
@@ -378,8 +482,9 @@ class OttaBaniApp:
             if ok_now != now:
                 self.ev_enc.set()
             now = ok_now
-            if time.ticks_ms() - ts_last > 100:
+            if time.ticks_ms() - ts_last > 5000:
                 print(f"Encoder value: {now:04}")
+                ts_last = time.ticks_ms()
 
 
     async def task_buttons(self):
