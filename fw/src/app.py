@@ -125,7 +125,7 @@ class PixelLedOps:
         # FIXME - this need to _override_ the generic task...
         # or... something...
         self.blank()
-        for _ in range(random.randint(2,4)):
+        for _ in range(random.randint(1,3)):
             select_size = int(random.uniform(0.15, 0.4) * self.np.n)
             selected = []
             while len(selected) < select_size:
@@ -141,11 +141,11 @@ class PixelLedOps:
             if random.random() > 0.6:
                 stash = bytearray(self.np.buf)
                 self.blank()
-                await asyncio.sleep_ms(random.randint(200,400))
+                await asyncio.sleep_ms(random.randint(150,300))
                 self.np.buf[:] = stash
                 self.np.write()
 
-            await asyncio.sleep_ms(random.randint(350,700))
+            await asyncio.sleep_ms(random.randint(250,500))
         self.blank()
 
     # Gemini spew, but works ok for some hacks
@@ -357,7 +357,7 @@ class OttaBaniApp:
             #tservo = asyncio.create_task(self.servob.task_servo_back_forth_forever())
             self.task_action_handler(),
             self.task_knob_handler(),
-            self.task_idle(),
+            #self.task_idle(),
         )
 
     def start(self):
